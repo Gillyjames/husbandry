@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Global Journey of the Chicken</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #FAFAF8;
+    --text: #1a1a1a;
+    --text-secondary: #6b6b6b;
+    --accent: #C44D2B;
+    --accent-light: #E8734F;
+    --accent-bg: #FFF5F2;
+    --card-bg: #FFFFFF;
+    --border: #E8E6E1;
+    --land: #E8E6E1;
+    --land-active: #D4CFC6;
+    --ocean: #F5F5F3;
+    --spread-0: #C44D2B;
+    --spread-1: #D4713E;
+    --spread-2: #D9944F;
+    --spread-3: #C9A84C;
+    --spread-4: #7DA067;
+    --spread-5: #4A8B8C;
+    --spread-6: #3D6B9E;
+    --spread-7: #6B5BAD;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Inter', -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── Hero ── */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 2rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -20%;
+    right: -10%;
+    width: 600px;
+    height: 600px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(196,77,43,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 1.5rem;
+    opacity: 0;
+    animation: fadeUp 0.8s ease 0.2s forwards;
+  }
+
+  .hero h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(2.5rem, 6vw, 5rem);
+    font-weight: 400;
+    line-height: 1.15;
+    max-width: 800px;
+    margin-bottom: 1.5rem;
+    opacity: 0;
+    animation: fadeUp 0.8s ease 0.4s forwards;
+  }
+
+  .hero h1 em {
+    font-style: italic;
+    color: var(--accent);
+  }
+
+  .hero p {
+    font-size: 1.15rem;
+    color: var(--text-secondary);
+    max-width: 560px;
+    font-weight: 300;
+    margin-bottom: 2.5rem;
+    opacity: 0;
+    animation: fadeUp 0.8s ease 0.6s forwards;
+  }
+
+  .scroll-hint {
+    opacity: 0;
+    animation: fadeUp 0.8s ease 0.8s forwards;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    letter-spacing: 0.05em;
+  }
+
+  .scroll-arrow {
+    width: 24px;
+    height: 24px;
+    border-right: 1.5px solid var(--text-secondary);
+    border-bottom: 1.5px solid var(--text-secondary);
+    transform: rotate(45deg);
+    animation: bounce 2s ease infinite;
+  }
+
+  @keyframes bounce {
+    0%, 100% { transform: rotate(45deg) translateY(0); }
+    50% { transform: rotate(45deg) translateY(6px); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── Scrollytelling Layout ── */
+  .scrolly-container {
+    position: relative;
+    display: flex;
+  }
+
+  .map-container {
+    position: sticky;
+    top: 0;
+    width: 60%;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+  }
+
+  .map-inner {
+    width: 100%;
+    height: 80vh;
+    position: relative;
+  }
+
+  #map-svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .map-era-label {
+    position: absolute;
+    bottom: 1rem;
+    left: 1rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    background: rgba(250,250,248,0.9);
+    padding: 0.4rem 0.75rem;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    transition: all 0.4s ease;
+  }
+
+  .map-legend {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    background: rgba(250,250,248,0.95);
+    padding: 0.75rem 1rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 0.7rem;
+    color: var(--text-secondary);
+    opacity: 0;
+    transition: opacity 0.5s ease;
+  }
+
+  .map-legend.visible { opacity: 1; }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    opacity: 0.3;
+    transition: opacity 0.4s ease;
+  }
+
+  .legend-item.active { opacity: 1; }
+
+  .legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  .steps-container {
+    width: 40%;
+    padding: 0 3rem;
+  }
+
+  .step {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    padding: 4rem 0;
+  }
+
+  .step:first-child { padding-top: 20vh; }
+  .step:last-child { padding-bottom: 30vh; }
+
+  .step-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2.5rem;
+    max-width: 420px;
+    opacity: 0.15;
+    transform: translateY(20px);
+    transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .step-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 4px;
+    height: 100%;
+    border-radius: 4px 0 0 4px;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+
+  .step.is-active .step-card {
+    opacity: 1;
+    transform: translateY(0);
+    box-shadow: 0 8px 40px rgba(0,0,0,0.06);
+  }
+
+  .step.is-active .step-card::before { opacity: 1; }
+
+  .step-era {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+
+  .step-date {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.6rem;
+    margin-bottom: 0.75rem;
+    color: var(--text);
+  }
+
+  .step-body {
+    font-size: 0.95rem;
+    color: var(--text-secondary);
+    font-weight: 300;
+    line-height: 1.75;
+  }
+
+  .step-body strong {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .step-detail {
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 1.5rem;
+  }
+
+  .detail-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .detail-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+  }
+
+  .detail-value {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  /* ── Country Fill ── */
+  .country {
+    cursor: default;
+    transition: fill 0.8s ease;
+  }
+
+  .country.has-chickens:hover {
+    filter: brightness(0.92);
+  }
+
+  /* ── Spread Dots & Paths ── */
+  .spread-point {
+    transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .spread-point circle {
+    transition: r 0.6s ease, opacity 0.6s ease;
+  }
+
+  .route-path {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .pulse-ring {
+    animation: pulse 2.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0% { r: 4; opacity: 0.6; }
+    50% { r: 12; opacity: 0; }
+    100% { r: 4; opacity: 0; }
+  }
+
+  /* ── Summary Section ── */
+  .summary {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 8rem 2rem;
+    text-align: center;
+  }
+
+  .summary h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(1.8rem, 3.5vw, 2.8rem);
+    font-weight: 400;
+    margin-bottom: 1.5rem;
+  }
+
+  .summary p {
+    font-size: 1.05rem;
+    color: var(--text-secondary);
+    font-weight: 300;
+    line-height: 1.8;
+    margin-bottom: 1rem;
+  }
+
+  .stat-row {
+    display: flex;
+    justify-content: center;
+    gap: 3rem;
+    margin-top: 3rem;
+    flex-wrap: wrap;
+  }
+
+  .stat {
+    text-align: center;
+  }
+
+  .stat-number {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2.5rem;
+    color: var(--accent);
+  }
+
+  .stat-label {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin-top: 0.25rem;
+  }
+
+  /* ── Footer ── */
+  .footer {
+    text-align: center;
+    padding: 2rem;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    border-top: 1px solid var(--border);
+  }
+
+  .footer a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 900px) {
+    .scrolly-container { flex-direction: column; }
+    .map-container {
+      width: 100%;
+      height: 50vh;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .steps-container {
+      width: 100%;
+      padding: 0 1.5rem;
+      position: relative;
+      z-index: 20;
+    }
+    .step { min-height: 60vh; }
+    .step-card {
+      background: rgba(255,255,255,0.95);
+      backdrop-filter: blur(10px);
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- ════════ Hero ════════ -->
+<section class="hero">
+  <div class="hero-label">An Interactive Anthropological Journey</div>
+  <h1>How the <em>Chicken</em> Conquered the World</h1>
+  <p>From wild jungle fowl in the rice fields of ancient Thailand to the most ubiquitous bird on Earth — trace 3,500 years of history across every continent.</p>
+  <div class="scroll-hint">
+    <span>Scroll to explore</span>
+    <div class="scroll-arrow"></div>
+  </div>
+</section>
+
+<!-- ════════ Scrollytelling ════════ -->
+<section class="scrolly-container" id="scrolly">
+  <div class="map-container">
+    <div class="map-inner">
+      <svg id="map-svg"></svg>
+      <div class="map-era-label" id="era-label">Origin</div>
+      <div class="map-legend" id="map-legend"></div>
+    </div>
+  </div>
+
+  <div class="steps-container" id="steps">
+    <!-- Steps injected by JS -->
+  </div>
+</section>
+
+<!-- ════════ Summary ════════ -->
+<section class="summary">
+  <h2>From Jungle to Every Corner of the Globe</h2>
+  <p>What began as a chance encounter between wild red jungle fowl and rice farmers in prehistoric Thailand became one of the most remarkable animal dispersals in human history. The chicken's journey mirrors the great arcs of civilisation itself — Austronesian seafaring, Phoenician trade, Roman imperialism, Polynesian voyaging, and the Columbian Exchange.</p>
+  <p>Today, there are more chickens alive at any given moment than any other bird species. They outnumber us roughly three to one.</p>
+  <div class="stat-row">
+    <div class="stat">
+      <div class="stat-number">33B</div>
+      <div class="stat-label">Chickens alive today</div>
+    </div>
+    <div class="stat">
+      <div class="stat-number">3,500</div>
+      <div class="stat-label">Years of domestication</div>
+    </div>
+    <div class="stat">
+      <div class="stat-number">6</div>
+      <div class="stat-label">Continents inhabited</div>
+    </div>
+    <div class="stat">
+      <div class="stat-number">~1,600</div>
+      <div class="stat-label">Recognised breeds</div>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  Data drawn from Peters et al. (2022), <em>The Biocultural Origins and Dispersal of Domestic Chickens</em>, PNAS &amp; University of Oxford / Exeter research.
+  <br>Visualisation built with <a href="https://d3js.org" target="_blank">D3.js</a>.
+</footer>
+
+<script>
+// ═══════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════
+
+const eras = [
+  {
+    id: 0,
+    era: "Origin",
+    date: "~1500 BCE",
+    title: "Domestication in Thailand",
+    body: "In the <strong>rice paddies of central Thailand</strong>, wild red jungle fowl (<em>Gallus gallus spadiceus</em>) began foraging on cultivated grains. Over generations, a mutual relationship formed — the birds fed on rice spill, and humans gradually tamed them. The oldest confirmed domestic chicken bones come from <strong>Ban Non Wat</strong>, dated 1650–1250 BCE.",
+    details: [
+      { label: "Key Site", value: "Ban Non Wat, Thailand" },
+      { label: "Ancestor", value: "Red Jungle Fowl" },
+      { label: "Catalyst", value: "Rice cultivation" }
+    ],
+    color: "var(--spread-0)",
+    points: [
+      { name: "Ban Non Wat", coords: [102.2, 14.9], r: 6, pulse: true },
+      { name: "Northern Thailand", coords: [99.0, 18.5], r: 4 },
+      { name: "Myanmar lowlands", coords: [96.5, 17.5], r: 3 }
+    ],
+    routes: []
+  },
+  {
+    id: 1,
+    era: "First Expansion",
+    date: "~1200–1000 BCE",
+    title: "Across Mainland Asia",
+    body: "Chickens spread rapidly along river trade networks. They reached the <strong>Yangtze and Yellow River valleys of China</strong> and moved west into the <strong>Indian subcontinent</strong>. At this stage, chickens were still prized as exotica — admired for their striking plumage and dawn crowing — not yet commonly eaten.",
+    details: [
+      { label: "Direction", value: "East & West" },
+      { label: "Status", value: "Exotic curiosity" },
+      { label: "Use", value: "Ritual & display" }
+    ],
+    color: "var(--spread-1)",
+    points: [
+      { name: "Yangtze Valley", coords: [112.0, 30.5], r: 5 },
+      { name: "Yellow River", coords: [110.0, 35.0], r: 4 },
+      { name: "Indus Valley", coords: [70.0, 27.0], r: 5 },
+      { name: "Ganges Plain", coords: [82.0, 26.5], r: 4 },
+      { name: "Yunnan", coords: [101.0, 25.0], r: 3 }
+    ],
+    routes: [
+      { from: [102.2, 14.9], to: [101.0, 25.0], to2: [112.0, 30.5] },
+      { from: [102.2, 14.9], to: [82.0, 26.5], to2: [70.0, 27.0] }
+    ]
+  },
+  {
+    id: 2,
+    era: "Maritime Trade",
+    date: "~900–700 BCE",
+    title: "Reaching the Middle East & Africa",
+    body: "Overland and maritime trade carried chickens into <strong>Mesopotamia</strong> and the <strong>Horn of Africa</strong>. They arrived in <strong>Ethiopia</strong> around 700 BCE, likely via Indian Ocean trade routes. In the ancient Near East, roosters became powerful symbols of the dawn, vigilance, and the divine.",
+    details: [
+      { label: "Routes", value: "Overland & sea" },
+      { label: "Key Region", value: "Mesopotamia" },
+      { label: "Symbolism", value: "Dawn & vigilance" }
+    ],
+    color: "var(--spread-2)",
+    points: [
+      { name: "Mesopotamia", coords: [44.5, 33.0], r: 5 },
+      { name: "Persia", coords: [52.0, 32.5], r: 4 },
+      { name: "Ethiopia", coords: [39.0, 9.0], r: 5 },
+      { name: "Arabian Peninsula", coords: [46.0, 23.0], r: 3 }
+    ],
+    routes: [
+      { from: [70.0, 27.0], to: [52.0, 32.5], to2: [44.5, 33.0] },
+      { from: [70.0, 27.0], to: [46.0, 23.0], to2: [39.0, 9.0] }
+    ]
+  },
+  {
+    id: 3,
+    era: "Classical Antiquity",
+    date: "~700–300 BCE",
+    title: "The Mediterranean World",
+    body: "Greek, <strong>Etruscan, and Phoenician</strong> seafarers brought chickens across the Mediterranean. The Greeks called them <em>alektruon</em> — \"the one who wards off sleep.\" Cockfighting became a celebrated spectacle in Athens. Phoenician traders dispersed them to <strong>North Africa, Iberia, and Italy</strong>.",
+    details: [
+      { label: "Traders", value: "Phoenicians & Greeks" },
+      { label: "Cultural Role", value: "Cockfighting" },
+      { label: "Greek Name", value: "Alektruon" }
+    ],
+    color: "var(--spread-3)",
+    points: [
+      { name: "Athens", coords: [23.7, 38.0], r: 5 },
+      { name: "Carthage", coords: [10.2, 36.8], r: 4 },
+      { name: "Italy", coords: [12.5, 41.9], r: 5 },
+      { name: "Iberia", coords: [-3.7, 40.4], r: 4 },
+      { name: "Phoenicia", coords: [35.5, 33.9], r: 4 },
+      { name: "Egypt", coords: [31.2, 30.0], r: 4 }
+    ],
+    routes: [
+      { from: [44.5, 33.0], to: [35.5, 33.9], to2: [23.7, 38.0] },
+      { from: [35.5, 33.9], to: [10.2, 36.8], to2: [-3.7, 40.4] },
+      { from: [35.5, 33.9], to: [31.2, 30.0] }
+    ]
+  },
+  {
+    id: 4,
+    era: "Roman Expansion",
+    date: "~100 BCE – 400 CE",
+    title: "Rome Carries the Chicken North",
+    body: "The Roman Empire systematised poultry farming on an unprecedented scale. The agronomist <strong>Columella</strong> wrote detailed chicken-keeping guides. Roman legions and traders brought chickens to <strong>Gaul, Britain, and the Germanic lands</strong>. They became the first culture to breed chickens primarily for meat and egg production.",
+    details: [
+      { label: "Innovation", value: "Industrial farming" },
+      { label: "Key Text", value: "Columella's De Re Rustica" },
+      { label: "New Regions", value: "Britain, Gaul, Germania" }
+    ],
+    color: "var(--spread-4)",
+    points: [
+      { name: "Gaul (France)", coords: [2.3, 46.6], r: 5 },
+      { name: "Britain", coords: [-1.2, 52.0], r: 5 },
+      { name: "Germania", coords: [10.5, 51.0], r: 4 },
+      { name: "Balkans", coords: [21.0, 44.0], r: 3 },
+      { name: "Danube region", coords: [16.5, 48.2], r: 3 }
+    ],
+    routes: [
+      { from: [12.5, 41.9], to: [2.3, 46.6], to2: [-1.2, 52.0] },
+      { from: [12.5, 41.9], to: [16.5, 48.2], to2: [10.5, 51.0] }
+    ]
+  },
+  {
+    id: 5,
+    era: "Medieval Diffusion",
+    date: "~500–1400 CE",
+    title: "Northern Frontiers & Africa",
+    body: "Chickens slowly adapted to colder climates, reaching <strong>Scandinavia</strong> and <strong>Iceland</strong> with the Vikings. Meanwhile, Indian Ocean trade networks spread them deep into <strong>sub-Saharan Africa</strong> and across the islands of <strong>Southeast Asia and Oceania</strong>. Austronesian voyagers likely carried chickens to Pacific islands.",
+    details: [
+      { label: "Northward", value: "Vikings → Scandinavia" },
+      { label: "Southward", value: "Swahili coast trade" },
+      { label: "Eastward", value: "Austronesian voyagers" }
+    ],
+    color: "var(--spread-5)",
+    points: [
+      { name: "Scandinavia", coords: [15.0, 60.0], r: 4 },
+      { name: "Iceland", coords: [-19.0, 64.5], r: 3 },
+      { name: "East Africa", coords: [37.0, -4.0], r: 5 },
+      { name: "West Africa", coords: [-2.0, 8.0], r: 4 },
+      { name: "Madagascar", coords: [47.0, -19.0], r: 3 },
+      { name: "Indonesia", coords: [115.0, -5.0], r: 4 },
+      { name: "Polynesia", coords: [180.0, -15.0], r: 3 }
+    ],
+    routes: [
+      { from: [-1.2, 52.0], to: [15.0, 60.0], to2: [-19.0, 64.5] },
+      { from: [39.0, 9.0], to: [37.0, -4.0], to2: [47.0, -19.0] },
+      { from: [102.2, 14.9], to: [115.0, -5.0], to2: [180.0, -15.0] }
+    ]
+  },
+  {
+    id: 6,
+    era: "Columbian Exchange",
+    date: "~1500–1600 CE",
+    title: "Crossing the Atlantic",
+    body: "Spanish and Portuguese colonisers brought chickens to the <strong>Americas</strong> in the early 16th century. They spread rapidly — from the Caribbean to Mexico, Peru, and eventually across both continents. Within a century, chickens were integral to indigenous and colonial foodways from <strong>New England to Patagonia</strong>.",
+    details: [
+      { label: "Carriers", value: "Spanish & Portuguese" },
+      { label: "First Landing", value: "Caribbean, ~1500" },
+      { label: "Speed", value: "Continent-wide in ~100 yrs" }
+    ],
+    color: "var(--spread-6)",
+    points: [
+      { name: "Caribbean", coords: [-72.0, 18.5], r: 5 },
+      { name: "Mexico", coords: [-99.0, 19.5], r: 5 },
+      { name: "Peru", coords: [-76.0, -12.0], r: 5 },
+      { name: "Brazil", coords: [-47.0, -15.0], r: 4 },
+      { name: "Eastern N. America", coords: [-76.0, 38.0], r: 4 },
+      { name: "Patagonia", coords: [-68.0, -43.0], r: 3 }
+    ],
+    routes: [
+      { from: [-3.7, 40.4], to: [-72.0, 18.5], to2: [-99.0, 19.5] },
+      { from: [-72.0, 18.5], to: [-47.0, -15.0], to2: [-68.0, -43.0] },
+      { from: [-72.0, 18.5], to: [-76.0, 38.0] }
+    ]
+  },
+  {
+    id: 7,
+    era: "The Modern Age",
+    date: "~1800 – Present",
+    title: "Global Industrialisation",
+    body: "The 19th-century \"hen fever\" craze in Britain and America sparked modern breed development. By the mid-20th century, industrial farming transformed the chicken into the world's <strong>primary source of animal protein</strong>. Today there are roughly <strong>33 billion chickens</strong> alive at any moment — more than any other bird, and three times the human population.",
+    details: [
+      { label: "Population", value: "~33 billion" },
+      { label: "Breeds", value: "~1,600 worldwide" },
+      { label: "Key Shift", value: "Industrial farming" }
+    ],
+    color: "var(--spread-7)",
+    points: [
+      { name: "Australia", coords: [134.0, -25.0], r: 5 },
+      { name: "Japan", coords: [139.0, 36.0], r: 4 },
+      { name: "Central USA", coords: [-95.0, 38.0], r: 5 },
+      { name: "Southern Africa", coords: [28.0, -30.0], r: 4 },
+      { name: "Central Asia", coords: [68.0, 42.0], r: 4 },
+      { name: "New Zealand", coords: [174.0, -41.0], r: 3 }
+    ],
+    routes: [
+      { from: [-1.2, 52.0], to: [134.0, -25.0], to2: [174.0, -41.0] },
+      { from: [112.0, 30.5], to: [139.0, 36.0] },
+      { from: [-76.0, 38.0], to: [-95.0, 38.0] }
+    ]
+  }
+];
+
+// ═══════════════════════════════════════════
+// COUNTRY → ERA MAPPING (ISO 3166-1 numeric)
+// Which era each country first received chickens
+// ═══════════════════════════════════════════
+
+const countryEra = {
+  // Era 0: Origin — Southeast Asia (~1500 BCE)
+  764: 0, // Thailand
+  104: 0, // Myanmar
+  704: 0, // Vietnam
+  418: 0, // Laos
+  116: 0, // Cambodia
+
+  // Era 1: First Expansion — Mainland Asia (~1200–1000 BCE)
+  156: 1, // China
+  356: 1, // India
+  50:  1, // Bangladesh
+  524: 1, // Nepal
+  64:  1, // Bhutan
+  144: 1, // Sri Lanka
+
+  // Era 2: Maritime Trade — Middle East & Africa (~900–700 BCE)
+  368: 2, // Iraq
+  364: 2, // Iran
+  586: 2, // Pakistan
+  4:   2, // Afghanistan
+  682: 2, // Saudi Arabia
+  887: 2, // Yemen
+  512: 2, // Oman
+  784: 2, // UAE
+  634: 2, // Qatar
+  48:  2, // Bahrain
+  414: 2, // Kuwait
+  231: 2, // Ethiopia
+  232: 2, // Eritrea
+  706: 2, // Somalia
+  262: 2, // Djibouti
+
+  // Era 3: Classical Antiquity — Mediterranean (~700–300 BCE)
+  300: 3, // Greece
+  792: 3, // Turkey
+  380: 3, // Italy
+  788: 3, // Tunisia
+  434: 3, // Libya
+  818: 3, // Egypt
+  724: 3, // Spain
+  620: 3, // Portugal
+  422: 3, // Lebanon
+  760: 3, // Syria
+  376: 3, // Israel
+  400: 3, // Jordan
+  12:  3, // Algeria
+  504: 3, // Morocco
+  196: 3, // Cyprus
+  275: 3, // Palestine
+  729: 3, // Sudan
+
+  // Era 4: Roman Expansion (~100 BCE – 400 CE)
+  250: 4, // France
+  826: 4, // United Kingdom
+  276: 4, // Germany
+  56:  4, // Belgium
+  528: 4, // Netherlands
+  756: 4, // Switzerland
+  40:  4, // Austria
+  348: 4, // Hungary
+  642: 4, // Romania
+  100: 4, // Bulgaria
+  191: 4, // Croatia
+  688: 4, // Serbia
+  8:   4, // Albania
+  70:  4, // Bosnia
+  705: 4, // Slovenia
+  203: 4, // Czech Republic
+  703: 4, // Slovakia
+  616: 4, // Poland
+  442: 4, // Luxembourg
+  499: 4, // Montenegro
+  807: 4, // North Macedonia
+
+  // Era 5: Medieval Diffusion (~500–1400 CE)
+  578: 5, // Norway
+  752: 5, // Sweden
+  208: 5, // Denmark
+  246: 5, // Finland
+  352: 5, // Iceland
+  372: 5, // Ireland
+  643: 5, // Russia
+  804: 5, // Ukraine
+  112: 5, // Belarus
+  428: 5, // Latvia
+  440: 5, // Lithuania
+  233: 5, // Estonia
+  498: 5, // Moldova
+  268: 5, // Georgia
+  51:  5, // Armenia
+  31:  5, // Azerbaijan
+  404: 5, // Kenya
+  834: 5, // Tanzania
+  508: 5, // Mozambique
+  800: 5, // Uganda
+  646: 5, // Rwanda
+  108: 5, // Burundi
+  180: 5, // DR Congo
+  178: 5, // Congo
+  24:  5, // Angola
+  894: 5, // Zambia
+  716: 5, // Zimbabwe
+  454: 5, // Malawi
+  288: 5, // Ghana
+  566: 5, // Nigeria
+  686: 5, // Senegal
+  466: 5, // Mali
+  562: 5, // Niger
+  148: 5, // Chad
+  120: 5, // Cameroon
+  140: 5, // Central African Republic
+  266: 5, // Gabon
+  226: 5, // Equatorial Guinea
+  450: 5, // Madagascar
+  360: 5, // Indonesia
+  608: 5, // Philippines
+  458: 5, // Malaysia
+  598: 5, // Papua New Guinea
+  242: 5, // Fiji
+  776: 5, // Tonga
+  882: 5, // Samoa
+  204: 5, // Benin
+  854: 5, // Burkina Faso
+  384: 5, // Côte d'Ivoire
+  324: 5, // Guinea
+  694: 5, // Sierra Leone
+  430: 5, // Liberia
+  768: 5, // Togo
+  270: 5, // Gambia
+  478: 5, // Mauritania
+  732: 5, // Western Sahara
+  710: 5, // South Africa
+  72:  5, // Botswana
+  516: 5, // Namibia
+  426: 5, // Lesotho
+  748: 5, // Eswatini
+
+  // Era 6: Columbian Exchange (~1500–1600 CE)
+  840: 6, // USA
+  124: 6, // Canada
+  484: 6, // Mexico
+  76:  6, // Brazil
+  32:  6, // Argentina
+  170: 6, // Colombia
+  604: 6, // Peru
+  152: 6, // Chile
+  862: 6, // Venezuela
+  218: 6, // Ecuador
+  68:  6, // Bolivia
+  600: 6, // Paraguay
+  858: 6, // Uruguay
+  328: 6, // Guyana
+  740: 6, // Suriname
+  192: 6, // Cuba
+  332: 6, // Haiti
+  214: 6, // Dominican Republic
+  388: 6, // Jamaica
+  630: 6, // Puerto Rico
+  320: 6, // Guatemala
+  340: 6, // Honduras
+  222: 6, // El Salvador
+  558: 6, // Nicaragua
+  188: 6, // Costa Rica
+  591: 6, // Panama
+  780: 6, // Trinidad
+
+  // Era 7: Modern Age (~1800–Present)
+  36:  7, // Australia
+  554: 7, // New Zealand
+  392: 5, // Japan (arrived from China/Korea ~300 BCE–500 CE)
+  410: 5, // South Korea
+  408: 5, // North Korea
+  496: 7, // Mongolia
+  398: 7, // Kazakhstan
+  860: 7, // Uzbekistan
+  795: 7, // Turkmenistan
+  417: 7, // Kyrgyzstan
+  762: 7, // Tajikistan
+};
+
+// Countries to NEVER colour (no significant chicken populations)
+const excludeCountries = new Set([
+  10,  // Antarctica
+  304, // Greenland
+]);
+
+// Spread fill colors — each era gets a distinct tint so the map reads like a timeline
+const eraFillColors = [
+  '#E2A08B', // Era 0 - warm terracotta (origin)
+  '#E4B08A', // Era 1 - sandy amber
+  '#E4C48A', // Era 2 - golden
+  '#D9CC8E', // Era 3 - olive gold
+  '#B5CFA0', // Era 4 - soft sage
+  '#95C4BA', // Era 5 - cool teal
+  '#9AB6D0', // Era 6 - slate blue
+  '#B4ABCF', // Era 7 - soft lavender
+];
+
+// ═══════════════════════════════════════════
+// BUILD STEP CARDS
+// ═══════════════════════════════════════════
+
+const stepsContainer = document.getElementById('steps');
+eras.forEach((era, i) => {
+  const step = document.createElement('div');
+  step.className = 'step';
+  step.dataset.index = i;
+
+  let detailsHTML = '';
+  if (era.details && era.details.length) {
+    detailsHTML = `<div class="step-detail">${era.details.map(d =>
+      `<div class="detail-item"><span class="detail-label">${d.label}</span><span class="detail-value">${d.value}</span></div>`
+    ).join('')}</div>`;
+  }
+
+  step.innerHTML = `
+    <div class="step-card" style="--accent-era: ${era.color}">
+      <style>.step[data-index="${i}"] .step-card::before { background: ${era.color}; }</style>
+      <div class="step-era" style="color: ${era.color}">${era.era}</div>
+      <div class="step-date">${era.date}</div>
+      <div class="step-body">${era.body}</div>
+      ${detailsHTML}
+    </div>
+  `;
+  stepsContainer.appendChild(step);
+});
+
+// Build legend
+const legendEl = document.getElementById('map-legend');
+eras.forEach((era, i) => {
+  const item = document.createElement('div');
+  item.className = 'legend-item';
+  item.dataset.era = i;
+  item.innerHTML = `<div class="legend-dot" style="background:${era.color}"></div><span>${era.date}</span>`;
+  legendEl.appendChild(item);
+});
+
+// ═══════════════════════════════════════════
+// MAP SETUP
+// ═══════════════════════════════════════════
+
+const svg = d3.select('#map-svg');
+const width = svg.node().parentElement.clientWidth;
+const height = svg.node().parentElement.clientHeight;
+
+svg.attr('viewBox', `0 0 ${width} ${height}`).attr('preserveAspectRatio', 'xMidYMid meet');
+
+const projection = d3.geoNaturalEarth1()
+  .scale(width / 5.5)
+  .translate([width / 2, height / 2]);
+
+const path = d3.geoPath().projection(projection);
+
+const mapGroup = svg.append('g');
+const routeGroup = svg.append('g').attr('class', 'routes-layer');
+const pointGroup = svg.append('g').attr('class', 'points-layer');
+
+// Graticule
+mapGroup.append('path')
+  .datum(d3.geoGraticule10())
+  .attr('d', path)
+  .attr('fill', 'none')
+  .attr('stroke', '#EDECE8')
+  .attr('stroke-width', 0.3);
+
+// Load world data
+const worldUrl = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json';
+
+d3.json(worldUrl).then(world => {
+  const countries = topojson.feature(world, world.objects.countries);
+
+  mapGroup.selectAll('path.country')
+    .data(countries.features)
+    .join('path')
+    .attr('class', d => `country country-${d.id}`)
+    .attr('d', path)
+    .attr('fill', 'var(--land)')
+    .attr('stroke', '#fff')
+    .attr('stroke-width', 0.5)
+    .style('transition', 'fill 0.8s ease');
+
+  // Pre-render all routes (hidden via dashoffset)
+  eras.forEach((era, eraIdx) => {
+    era.routes.forEach((route, rIdx) => {
+      const pts = [route.from, route.to];
+      if (route.to2) pts.push(route.to2);
+
+      const lineGen = d3.line()
+        .x(d => projection(d)[0])
+        .y(d => projection(d)[1])
+        .curve(d3.curveBasis);
+
+      const p = routeGroup.append('path')
+        .attr('class', `route-path route-era-${eraIdx}`)
+        .attr('d', lineGen(pts))
+        .attr('stroke', era.color)
+        .attr('stroke-width', 1.5)
+        .attr('opacity', 0);
+
+      // Set dasharray/offset to actual path length
+      const len = p.node().getTotalLength();
+      p.attr('stroke-dasharray', len)
+       .attr('stroke-dashoffset', len);
+    });
+  });
+
+  // Pre-render all points (hidden)
+  eras.forEach((era, eraIdx) => {
+    era.points.forEach(pt => {
+      const [x, y] = projection(pt.coords);
+      const g = pointGroup.append('g')
+        .attr('class', `spread-point point-era-${eraIdx}`)
+        .attr('transform', `translate(${x},${y})`)
+        .style('opacity', 0);
+
+      if (pt.pulse) {
+        g.append('circle')
+          .attr('class', 'pulse-ring')
+          .attr('r', 4)
+          .attr('fill', 'none')
+          .attr('stroke', era.color)
+          .attr('stroke-width', 1);
+      }
+
+      g.append('circle')
+        .attr('r', 0)
+        .attr('fill', era.color)
+        .attr('opacity', 0.85);
+
+      // Tooltip
+      g.append('title').text(pt.name);
+    });
+  });
+
+  initScrollObserver();
+});
+
+// ═══════════════════════════════════════════
+// SCROLL OBSERVER
+// ═══════════════════════════════════════════
+
+let currentEra = -1;
+
+function activateEra(index) {
+  if (index === currentEra) return;
+  currentEra = index;
+
+  // Update era label
+  document.getElementById('era-label').textContent = eras[index] ? `${eras[index].era} · ${eras[index].date}` : '';
+
+  // Show legend
+  legendEl.classList.add('visible');
+
+  // ── Colour in countries ──
+  mapGroup.selectAll('path.country').each(function(d) {
+    const id = +d.id;
+    const el = d3.select(this);
+
+    // Skip places chickens never meaningfully reached
+    if (excludeCountries.has(id)) {
+      el.attr('fill', 'var(--land)');
+      return;
+    }
+
+    // Greenland edge-case: if this geometry's centroid is above 64°N
+    // and west of -10°, it's likely Greenland even if ID matches Denmark
+    const centroid = d3.geoCentroid(d);
+    if (centroid[1] > 64 && centroid[0] < -10) {
+      el.attr('fill', 'var(--land)');
+      return;
+    }
+
+    // Antarctica: anything south of -60°
+    if (centroid[1] < -60) {
+      el.attr('fill', 'var(--land)');
+      return;
+    }
+
+    const cEra = countryEra[id];
+    if (cEra !== undefined && cEra <= index) {
+      el.transition().duration(800).delay(cEra === index ? 200 : 0)
+        .attr('fill', eraFillColors[cEra]);
+    } else {
+      el.transition().duration(400)
+        .attr('fill', 'var(--land)');
+    }
+  });
+
+  // Show/hide points and routes up to current era
+  eras.forEach((era, eraIdx) => {
+    const show = eraIdx <= index;
+    const isCurrent = eraIdx === index;
+    const isPast = eraIdx < index;
+
+    // Points
+    const pointNodes = pointGroup.selectAll(`.point-era-${eraIdx}`).nodes();
+    pointNodes.forEach((node, i) => {
+      const sel = d3.select(node);
+      const circle = sel.select('circle:not(.pulse-ring)');
+      const targetR = era.points[i]?.r || 4;
+      const targetOpacity = show ? (isPast ? 0.4 : 1) : 0;
+      const delay = isCurrent ? i * 150 : 0;
+
+      sel.transition().duration(600).delay(delay)
+        .style('opacity', targetOpacity);
+      circle.transition().duration(600).delay(delay)
+        .attr('r', show ? targetR : 0);
+    });
+
+    // Routes
+    const routeNodes = routeGroup.selectAll(`.route-era-${eraIdx}`).nodes();
+    routeNodes.forEach((node, i) => {
+      const sel = d3.select(node);
+      const len = node.getTotalLength();
+      const delay = isCurrent ? 200 + i * 300 : 0;
+
+      if (show) {
+        sel.transition().duration(1500).delay(delay)
+          .attr('stroke-dashoffset', 0)
+          .attr('opacity', isPast ? 0.2 : 0.6);
+      } else {
+        sel.attr('stroke-dashoffset', len).attr('opacity', 0);
+      }
+    });
+
+    // Legend
+    legendEl.querySelectorAll(`.legend-item[data-era="${eraIdx}"]`).forEach(el => {
+      el.classList.toggle('active', show);
+    });
+  });
+}
+
+function initScrollObserver() {
+  const steps = document.querySelectorAll('.step');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      const step = entry.target;
+      if (entry.isIntersecting && entry.intersectionRatio > 0.4) {
+        step.classList.add('is-active');
+        activateEra(parseInt(step.dataset.index));
+      } else {
+        step.classList.remove('is-active');
+      }
+    });
+  }, {
+    root: null,
+    threshold: [0.4, 0.6],
+    rootMargin: '-10% 0px -30% 0px'
+  });
+
+  steps.forEach(step => observer.observe(step));
+}
+
+// ═══════════════════════════════════════════
+// RESIZE HANDLER
+// ═══════════════════════════════════════════
+window.addEventListener('resize', () => {
+  const newW = svg.node().parentElement.clientWidth;
+  const newH = svg.node().parentElement.clientHeight;
+  svg.attr('viewBox', `0 0 ${newW} ${newH}`);
+});
+</script>
+</body>
+</html>
